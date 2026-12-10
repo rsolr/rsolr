@@ -474,6 +474,18 @@ RSpec.describe RSolr::Client do
   end
 
   context "build_request" do
+    it "raises when the path is an absolute url to another host" do
+      expect { client.build_request('http://evil.example/select', {}) }.to raise_error(ArgumentError, /must be relative/)
+    end
+
+    it "raises when the path is a network-path reference to another host" do
+      expect { client.build_request('//evil.example/select', {}) }.to raise_error(ArgumentError, /must be relative/)
+    end
+
+    it "allows paths outside the core on the same host" do
+      expect(client.build_request('/solr/admin/cores', {})[:uri].to_s).to eq('http://localhost:9999/solr/admin/cores?wt=json')
+    end
+
     let(:data) { 'data' }
     let(:params) { { q: 'test', fq: [0,1] } }
     let(:options) { { method: :post, params: params, data: data, headers: {} } }
