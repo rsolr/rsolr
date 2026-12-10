@@ -376,10 +376,30 @@ RSpec.describe RSolr::Client do
       expect(result).to eq(body)
     end
 
-    it 'should evaluate ruby responses when the :wt is :ruby' do
-      body = '{"time"=>"NOW"}'
+    it 'should not evaluate ruby responses by default' do
+      body = '{"time"=>`touch rsolr-pwned`}'
       result = client.adapt_response({:params=>{:wt=>:ruby}}, {:status => 200, :body => body, :headers => {}})
-      expect(result).to eq({"time"=>"NOW"})
+      expect(result).to eq(body)
+    end
+
+    context 'with the evaluate_ruby_responses option' do
+      let(:connection_options) { { url: url, update_format: :xml, evaluate_ruby_responses: true } }
+
+      it 'warns that the option is deprecated' do
+        expect { client }.to output(/DEPRECATION: .*evaluate_ruby_responses/).to_stderr
+      end
+
+      it 'should evaluate ruby responses when the :wt is :ruby' do
+        body = '{"time"=>"NOW"}'
+        result = client.adapt_response({:params=>{:wt=>:ruby}}, {:status => 200, :body => body, :headers => {}})
+        expect(result).to eq({"time"=>"NOW"})
+      end
+
+      it "ought raise a RSolr::Error::InvalidRubyResponse when the ruby is indeed frugged, or even fruggified" do
+        expect {
+          client.adapt_response({:params=>{:wt => :ruby}}, {:status => 200, :body => "<woops/>", :headers => {}})
+        }.to raise_error RSolr::Error::InvalidRubyResponse
+      end
     end
 
     it 'should evaluate json responses when the :wt is :json' do
@@ -397,13 +417,6 @@ RSpec.describe RSolr::Client do
       result = client.adapt_response({:method=>:head,:params=>{}}, {:status => 200, :body => nil, :headers => {}})
       expect(result.response[:status]).to eq 200
     end
-
-    it "ought raise a RSolr::Error::InvalidRubyResponse when the ruby is indeed frugged, or even fruggified" do
-      expect {
-        client.adapt_response({:params=>{:wt => :ruby}}, {:status => 200, :body => "<woops/>", :headers => {}})
-      }.to raise_error RSolr::Error::InvalidRubyResponse
-    end
-
   end
 
   context "commit" do
@@ -452,15 +465,15 @@ RSpec.describe RSolr::Client do
     it "should raise a RuntimeError if the #with_indifferent_access extension isn't loaded" do
       hide_const("::RSolr::HashWithIndifferentAccessWithResponse")
       hide_const("ActiveSupport::HashWithIndifferentAccess")
-      body = "{'foo'=>'bar'}"
-      result = client.adapt_response({:params=>{:wt=>:ruby}}, {:status => 200, :body => body, :headers => {}})
+      body = '{"foo": "bar"}'
+      result = client.adapt_response({:params=>{:wt=>:json}}, {:status => 200, :body => body, :headers => {}})
       expect { result.with_indifferent_access }.to raise_error RuntimeError
     end
 
     it "should provide indifferent access" do
       require 'active_support/core_ext/hash/indifferent_access'
-      body = "{'foo'=>'bar'}"
-      result = client.adapt_response({:params=>{:wt=>:ruby}}, {:status => 200, :body => body, :headers => {}})
+      body = '{"foo": "bar"}'
+      result = client.adapt_response({:params=>{:wt=>:json}}, {:status => 200, :body => body, :headers => {}})
       indifferent_result = result.with_indifferent_access
 
       expect(result).to be_a(RSolr::Response)

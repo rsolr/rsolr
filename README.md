@@ -40,7 +40,7 @@ response = solr.get 'select', :params => {:q => '*:*'}
 response = solr.get 'catalog', :params => {:q => '*:*'}
 ```
 
-When the Solr `:wt` is `:ruby`, then the response will be a Hash. This Hash is the same object returned by Solr, but evaluated as Ruby. If the `:wt` is not `:ruby`, then the response will be a String.
+When the Solr `:wt` is `:json` (the default), then the response will be a Hash parsed from Solr's JSON response. For any other `:wt`, the response will be a String.
 
 The response also exposes 2 attribute readers (for any `:wt` value), `:request` and `:response`. Both are Hash objects with symbolized keys.
 
@@ -290,11 +290,14 @@ solr.optimize, :optimize_attributes => {}
 
 ## Response Formats
 
-The default response format is Ruby. When the `:wt` param is set to `:ruby`, the response is eval'd resulting in a Hash. You can get a raw response by setting the `:wt` to `"ruby"` - notice, the string -- not a symbol. RSolr will eval the Ruby string ONLY if the :wt value is :ruby. All other response formats are available as expected, `:wt=>'xml'` etc..
+The default response format is JSON, which is parsed into a Hash. All other response formats are returned as a raw String, `:wt=>'xml'` etc..
 
-### Evaluated Ruby:
+### Evaluated Ruby (deprecated):
+
+Evaluating `:wt => :ruby` responses is off by default and deprecated. It runs the response body through `Kernel.eval`, so anyone who can control the response (a compromised Solr, a proxy, or a man-in-the-middle on a plain HTTP connection) can execute code in your application. Use JSON instead. To opt in anyway:
 
 ```ruby
+solr = RSolr.connect :url => 'http://solrserver.com', :evaluate_ruby_responses => true
 solr.get 'select', :params => {:wt => :ruby} # notice :ruby is a Symbol
 ```
 
