@@ -195,6 +195,18 @@ RSpec.describe RSolr::Client do
           client.execute({ uri: uri })
         }.to raise_error(RSolr::Error::ConnectionRefused, /http:\/\/(?:REDACTED:)?REDACTED@hostname\.local:8983/)
       end
+
+      it "removes credentials from the proxy uri" do
+        proxy = URI.parse('http://proxyuser:proxysecret@proxy.local:8080/')
+
+        expect {
+          client.execute({ uri: uri, proxy: proxy })
+        }.to raise_error(RSolr::Error::ConnectionRefused) { |e|
+          expect(e.message).not_to include('proxyuser')
+          expect(e.message).not_to include('proxysecret')
+          expect(e.message).to include('REDACTED@proxy.local:8080')
+        }
+      end
     end
   end
 
