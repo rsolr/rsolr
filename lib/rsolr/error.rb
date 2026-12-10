@@ -10,10 +10,21 @@ module RSolr::Error
       uri.user = "REDACTED" if uri.user
       uri
     end
+
+    def redact_authorization_header(headers)
+      return headers unless headers['Authorization']
+
+      headers = headers.dup
+      headers['Authorization'] = 'REDACTED'
+      headers
+    end
   end
 
   module SolrContext
     include URICleanup
+
+    # Request data (e.g. the documents being indexed) beyond this many characters is left out of the message.
+    MAX_REQUEST_DATA_LENGTH = 1000
 
     attr_accessor :request, :response
 
@@ -25,8 +36,8 @@ module RSolr::Error
         m << "\nError: #{details}\n" if details
       end
       p = "\nURI: #{clean_uri(request[:uri]).to_s}"
-      p << "\nRequest Headers: #{request[:headers].inspect}" if request[:headers]
-      p << "\nRequest Data: #{request[:data].inspect}" if request[:data]
+      p << "\nRequest Headers: #{redact_authorization_header(request[:headers]).inspect}" if request[:headers]
+      p << "\nRequest Data: #{truncated_request_data.inspect}" if request[:data]
       p << "\n"
       p << "\nBacktrace: " + self.backtrace[0..10].join("\n")
       m << p
@@ -34,6 +45,13 @@ module RSolr::Error
     end
 
     protected
+
+    def truncated_request_data
+      data = request[:data].to_s
+      return data if data.length <= MAX_REQUEST_DATA_LENGTH
+
+      "#{data[0, MAX_REQUEST_DATA_LENGTH]}... (#{data.length - MAX_REQUEST_DATA_LENGTH} more characters)"
+    end
 
     def parse_solr_error_response body
       begin

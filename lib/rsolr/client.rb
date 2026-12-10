@@ -376,14 +376,6 @@ class RSolr::Client
     error.class.new(response.merge(request: request))
   end
 
-  def redact_authorization_header(headers)
-    return headers unless headers['Authorization']
-
-    headers = headers.dup
-    headers['Authorization'] = 'REDACTED'
-    headers
-  end
-
   # converts the method name for the solr request handler path.
   def method_missing name, *args
     if name.to_s =~ /^paginated?_(.+)$/
