@@ -235,11 +235,13 @@ class RSolr::Client
 
       { status: response.status.to_i, headers: response.headers, body: response.body.force_encoding('utf-8') }
     rescue Faraday::TimeoutError => e
-      raise RSolr::Error::Timeout.new(request_context, e.response), cause: redact_basic_auth(e)
+      redacted = redact_basic_auth(e)
+      raise RSolr::Error::Timeout.new(request_context, redacted.response), cause: redacted
     rescue Errno::ECONNREFUSED, defined?(Faraday::ConnectionFailed) ? Faraday::ConnectionFailed : Faraday::Error::ConnectionFailed
       raise RSolr::Error::ConnectionRefused.new(request_context)
     rescue Faraday::Error => e
-      raise RSolr::Error::Http.new(request_context, e.response), cause: redact_basic_auth(e)
+      redacted = redact_basic_auth(e)
+      raise RSolr::Error::Http.new(request_context, redacted.response), cause: redacted
     end
     adapt_response(request_context, raw_response) unless raw_response.nil?
   end
@@ -364,7 +366,8 @@ class RSolr::Client
     end
   end
 
-  # Faraday's own exception (kept as +cause+) embeds the request unredacted; rebuild it with just the credentials scrubbed.
+  # Faraday's exception embeds the request unredacted in its response; rebuild it with just the credentials scrubbed.
+  # Both the rebuilt exception (kept as +cause+) and its response (exposed as RSolr::Error::Http#response) are redacted.
   def redact_basic_auth(error)
     response = error.response
     return error unless response.is_a?(Hash) && response[:request].is_a?(Hash)
