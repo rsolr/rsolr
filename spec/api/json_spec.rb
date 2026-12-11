@@ -1,15 +1,14 @@
-require 'spec_helper'
+require "spec_helper"
 
 RSpec.describe RSolr::JSON do
-
-  let(:generator){ RSolr::JSON::Generator.new }
+  let(:generator) { RSolr::JSON::Generator.new }
 
   context :add do
     # add a single hash ("doc")
-    it 'should create an add from a hash' do
+    it "should create an add from a hash" do
       data = {
-        :id=>"1",
-        :name=>'matt'
+        id: "1",
+        name: "matt"
       }
       message = JSON.parse(generator.add(data), symbolize_names: true)
       expect(message.length).to eq 1
@@ -17,23 +16,23 @@ RSpec.describe RSolr::JSON do
     end
 
     # add an array of hashes
-    it 'should create many adds from an array of hashes' do
+    it "should create many adds from an array of hashes" do
       data = [
         {
-          :id=>"1",
-          :name=>'matt'
+          id: "1",
+          name: "matt"
         },
         {
-          :id=>"2",
-          :name=>'sam'
+          id: "2",
+          name: "sam"
         }
       ]
       message = JSON.parse(generator.add(data), symbolize_names: true)
       expect(message).to eq data
     end
 
-    it 'should yield a Document object when #add is called with a block' do
-      documents = [{:id=>1, :name=>'sam', :cat=>['cat 1', 'cat 2']}]
+    it "should yield a Document object when #add is called with a block" do
+      documents = [{id: 1, name: "sam", cat: ["cat 1", "cat 2"]}]
       result = generator.add(documents) do |doc|
         doc.field_by_name(:name).attrs[:boost] = 10
       end
@@ -41,14 +40,14 @@ RSpec.describe RSolr::JSON do
       message = JSON.parse(result, symbolize_names: true)
 
       expect(message.length).to eq 1
-      expect(message.first).to include name: { boost: 10, value: 'sam' }
+      expect(message.first).to include name: {boost: 10, value: "sam"}
     end
 
-    context 'with add_attr' do
-      it 'should create an add command with the attributes from a hash' do
+    context "with add_attr" do
+      it "should create an add command with the attributes from a hash" do
         data = {
-          :id=>"1",
-          :name=>'matt'
+          id: "1",
+          name: "matt"
         }
         message = JSON.parse(generator.add(data, boost: 1), symbolize_names: true)
         expect(message).to include :add
@@ -56,16 +55,16 @@ RSpec.describe RSolr::JSON do
         expect(message[:add][:boost]).to eq 1
       end
 
-      it 'should create multiple add command with the attributes from a hash' do
+      it "should create multiple add command with the attributes from a hash" do
         data = [
           {
-            :id=>"1",
-            :name=>'matt'
+            id: "1",
+            name: "matt"
           },
           {
-            :id=>"2",
-            :name=>'sam'
-          },
+            id: "2",
+            name: "sam"
+          }
         ]
 
         request = generator.add(data, boost: 1)
@@ -75,9 +74,9 @@ RSpec.describe RSolr::JSON do
       end
     end
 
-    it 'allows for atomic updates' do
+    it "allows for atomic updates" do
       data = {
-        foo: { set: 'Bar' }
+        foo: {set: "Bar"}
       }
 
       message = JSON.parse(generator.add(data), symbolize_names: true)
@@ -85,7 +84,7 @@ RSpec.describe RSolr::JSON do
       expect(message.first).to eq data
     end
 
-    it 'supports nested child documents' do
+    it "supports nested child documents" do
       data = {
         _childDocuments_: [
           {
@@ -102,7 +101,7 @@ RSpec.describe RSolr::JSON do
       expect(message.first).to eq data
     end
 
-    it 'supports nested child documents with only a single document' do
+    it "supports nested child documents with only a single document" do
       data = {
         _childDocuments_: [
           {
@@ -117,110 +116,110 @@ RSpec.describe RSolr::JSON do
     end
   end
 
-  it 'should create multiple fields from array values' do
+  it "should create multiple fields from array values" do
     data = {
-      :id   => "1",
-      :name => ['matt1', 'matt2']
+      id: "1",
+      name: ["matt1", "matt2"]
     }
     message = JSON.parse(generator.add(data), symbolize_names: true)
     expect(message.length).to eq 1
     expect(message.first).to eq data
   end
 
-  it 'should create multiple fields from array values with options' do
-    test_values = [nil, 'matt1', 'matt2']
+  it "should create multiple fields from array values with options" do
+    test_values = [nil, "matt1", "matt2"]
     message = JSON.parse(
-      generator.add(id: '1') { |doc| doc.add_field(:name, test_values, boost: 3) },
+      generator.add(id: "1") { |doc| doc.add_field(:name, test_values, boost: 3) },
       symbolize_names: true
     )
-    expect(message).to eq [{ id: '1', name: { boost: 3, value: test_values } }]
+    expect(message).to eq [{id: "1", name: {boost: 3, value: test_values}}]
   end
 
-  context 'for atomic updates with arrays' do
+  context "for atomic updates with arrays" do
     let(:test_values) { %w[value1 value2] }
 
-    it 'creates single field from array values on SET' do
+    it "creates single field from array values on SET" do
       expect(
         JSON.parse(
-          generator.add(id: 'set-id') { |doc| doc.add_field(:name, test_values, update: :set) },
+          generator.add(id: "set-id") { |doc| doc.add_field(:name, test_values, update: :set) },
           symbolize_names: true
         )
-      ).to eq [{ id: 'set-id', name: { set: test_values } }]
+      ).to eq [{id: "set-id", name: {set: test_values}}]
     end
 
-    it 'creates single field from array values on ADD' do
+    it "creates single field from array values on ADD" do
       expect(
         JSON.parse(
-          generator.add(id: 'add-id') { |doc| doc.add_field(:name, test_values, update: :add) },
+          generator.add(id: "add-id") { |doc| doc.add_field(:name, test_values, update: :add) },
           symbolize_names: true
         )
-      ).to eq [{ id: 'add-id', name: { add: test_values } }]
+      ).to eq [{id: "add-id", name: {add: test_values}}]
     end
 
-    it 'creates single field from array values on ADD-DISTINCT' do
+    it "creates single field from array values on ADD-DISTINCT" do
       expect(
         JSON.parse(
-          generator.add(id: 'add-distinct-id') { |doc| doc.add_field(:name, test_values, update: :'add-distinct') },
+          generator.add(id: "add-distinct-id") { |doc| doc.add_field(:name, test_values, update: :"add-distinct") },
           symbolize_names: true
         )
-      ).to eq [{ id: 'add-distinct-id', name: { 'add-distinct': test_values } }]
+      ).to eq [{id: "add-distinct-id", name: {"add-distinct": test_values}}]
     end
 
-    it 'creates single field from array values on REMOVE' do
+    it "creates single field from array values on REMOVE" do
       expect(
         JSON.parse(
-          generator.add(id: 'remove-id') { |doc| doc.add_field(:name, test_values, update: :remove) },
+          generator.add(id: "remove-id") { |doc| doc.add_field(:name, test_values, update: :remove) },
           symbolize_names: true
         )
-      ).to eq [{ id: 'remove-id', name: { remove: test_values } }]
+      ).to eq [{id: "remove-id", name: {remove: test_values}}]
     end
 
-    it 'creates single field from array values for child document update' do
-      test_nested_values = [{id: 1, name: 'value1'}, {id: 1, name: 'value2'}]
+    it "creates single field from array values for child document update" do
+      test_nested_values = [{id: 1, name: "value1"}, {id: 1, name: "value2"}]
       expect(
         JSON.parse(
-          generator.add(id: 'set-id') { |doc| doc.add_field(:child_documents, test_nested_values, update: :set) },
+          generator.add(id: "set-id") { |doc| doc.add_field(:child_documents, test_nested_values, update: :set) },
           symbolize_names: true
         )
-      ).to eq [{ id: 'set-id', child_documents: { set: test_nested_values } }]
+      ).to eq [{id: "set-id", child_documents: {set: test_nested_values}}]
     end
   end
 
-  describe '#commit' do
-    it 'generates a commit command' do
+  describe "#commit" do
+    it "generates a commit command" do
       expect(JSON.parse(generator.commit, symbolize_names: true)).to eq(commit: {})
     end
   end
 
-  describe '#optimize' do
-    it 'generates a optimize command' do
+  describe "#optimize" do
+    it "generates a optimize command" do
       expect(JSON.parse(generator.optimize, symbolize_names: true)).to eq(optimize: {})
     end
   end
 
-  describe '#rollback' do
-    it 'generates a rollback command' do
+  describe "#rollback" do
+    it "generates a rollback command" do
       expect(JSON.parse(generator.rollback, symbolize_names: true)).to eq(rollback: {})
     end
   end
 
-  describe '#delete_by_id' do
-    it 'generates a delete_by_id command for single documents' do
-      expect(JSON.parse(generator.delete_by_id('x'), symbolize_names: true)).to eq(delete: 'x')
+  describe "#delete_by_id" do
+    it "generates a delete_by_id command for single documents" do
+      expect(JSON.parse(generator.delete_by_id("x"), symbolize_names: true)).to eq(delete: "x")
     end
 
-    it 'generates a delete_by_id command for an array of documents' do
-      expect(JSON.parse(generator.delete_by_id(%w(a b c)), symbolize_names: true)).to eq(delete: %w(a b c))
+    it "generates a delete_by_id command for an array of documents" do
+      expect(JSON.parse(generator.delete_by_id(%w[a b c]), symbolize_names: true)).to eq(delete: %w[a b c])
     end
   end
 
-  describe '#delete_by_query' do
-    it 'generates a delete_by_id command for single documents' do
-      expect(JSON.parse(generator.delete_by_query('id:x'), symbolize_names: true)).to eq(delete: { query: 'id:x'})
+  describe "#delete_by_query" do
+    it "generates a delete_by_id command for single documents" do
+      expect(JSON.parse(generator.delete_by_query("id:x"), symbolize_names: true)).to eq(delete: {query: "id:x"})
     end
 
-    it 'generates a delete_by_id command for an array of documents' do
-      expect(JSON.parse(generator.delete_by_id(%w(a b c)), symbolize_names: true)).to eq(delete: %w(a b c))
+    it "generates a delete_by_id command for an array of documents" do
+      expect(JSON.parse(generator.delete_by_id(%w[a b c]), symbolize_names: true)).to eq(delete: %w[a b c])
     end
   end
 end

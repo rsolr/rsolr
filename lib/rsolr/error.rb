@@ -1,7 +1,6 @@
-require 'json'
+require "json"
 
 module RSolr::Error
-
   module URICleanup
     # Removes username and password from URI object.
     def clean_uri(uri)
@@ -18,17 +17,17 @@ module RSolr::Error
     attr_accessor :request, :response
 
     def to_s
-      m = "#{super.to_s}"
+      m = super.dup
       if response
         m << " - #{response[:status]} #{Http::STATUS_CODES[response[:status].to_i]}"
         details = parse_solr_error_response response[:body]
         m << "\nError: #{details}\n" if details
       end
-      p = "\nURI: #{clean_uri(request[:uri]).to_s}"
+      p = "\nURI: #{clean_uri(request[:uri])}"
       p << "\nRequest Headers: #{request[:headers].inspect}" if request[:headers]
       p << "\nRequest Data: #{request[:data].inspect}" if request[:data]
       p << "\n"
-      p << "\nBacktrace: " + self.backtrace[0..10].join("\n")
+      p << "\nBacktrace: " + backtrace[0..10].join("\n")
       m << p
       m
     end
@@ -36,32 +35,30 @@ module RSolr::Error
     protected
 
     def parse_solr_error_response body
-      begin
-        # Default JSON response, try to parse and retrieve error message
-        if response[:headers] && response[:headers]["content-type"].start_with?("application/json")
-          begin
-            parsed_body = JSON.parse(body)
-            info = parsed_body && parsed_body["error"] && parsed_body["error"]["msg"]
-          rescue JSON::ParserError
-          end
+      # Default JSON response, try to parse and retrieve error message
+      if response[:headers] && response[:headers]["content-type"].start_with?("application/json")
+        begin
+          parsed_body = JSON.parse(body)
+          info = parsed_body && parsed_body["error"] && parsed_body["error"]["msg"]
+        rescue JSON::ParserError
         end
-        return info if info
-
-        # legacy analysis, I think trying to handle wt=ruby responses without
-        # a full parse?
-        if body =~ /<pre>/
-          info = body.scan(/<pre>(.*)<\/pre>/mi)[0]
-        elsif body =~ /'msg'=>/
-          info = body.scan(/'msg'=>(.*)/)[0]
-        end
-        info = info.join if info.respond_to? :join
-        info ||= body  # body might not contain <pre> or msg elements
-
-        partial = info.to_s.split("\n")[0..10]
-        partial.join("\n").gsub("&gt;", ">").gsub("&lt;", "<")
-      rescue
-        nil
       end
+      return info if info
+
+      # legacy analysis, I think trying to handle wt=ruby responses without
+      # a full parse?
+      if /<pre>/.match?(body)
+        info = body.scan(/<pre>(.*)<\/pre>/mi)[0]
+      elsif /'msg'=>/.match?(body)
+        info = body.scan(/'msg'=>(.*)/)[0]
+      end
+      info = info.join if info.respond_to? :join
+      info ||= body  # body might not contain <pre> or msg elements
+
+      partial = info.to_s.split("\n")[0..10]
+      partial.join("\n").gsub("&gt;", ">").gsub("&lt;", "<")
+    rescue
+      nil
     end
   end
 
@@ -76,7 +73,6 @@ module RSolr::Error
   end
 
   class Http < RuntimeError
-
     include SolrContext
 
     # ripped right from ActionPack
@@ -147,7 +143,7 @@ module RSolr::Error
     private
 
     def response_with_force_encoded_body(response)
-      response[:body] = response[:body].force_encoding('UTF-8') if response
+      response[:body] = response[:body].force_encoding("UTF-8") if response
       response
     end
   end
@@ -155,7 +151,6 @@ module RSolr::Error
   # Thrown if the :wt is :ruby
   # but the body wasn't succesfully parsed/evaluated
   class InvalidResponse < Http
-
   end
 
   # Subclasses Rsolr::Error::Http for legacy backwards compatibility
@@ -170,13 +165,10 @@ module RSolr::Error
   # Thrown if the :wt is :ruby
   # but the body wasn't succesfully parsed/evaluated
   class InvalidJsonResponse < InvalidResponse
-
   end
 
   # Thrown if the :wt is :ruby
   # but the body wasn't succesfully parsed/evaluated
   class InvalidRubyResponse < InvalidResponse
-
   end
-
 end

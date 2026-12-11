@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-require 'json'
-require 'faraday'
-require 'uri'
-require 'base64'
+require "json"
+require "faraday"
+require "uri"
+require "base64"
 
 class RSolr::Client
   include RSolr::Error::URICleanup
 
-  DEFAULT_URL = 'http://127.0.0.1:8983/solr/'
+  DEFAULT_URL = "http://127.0.0.1:8983/solr/"
 
   # HTTP Basic Auth credentials, and how to render them as an Authorization header.
   BasicAuth = Struct.new(:user, :password) do
@@ -26,17 +26,13 @@ class RSolr::Client
       @default_wt ||= :json
     end
 
-    def default_wt= value
-      @default_wt = value
-    end
+    attr_writer :default_wt
 
     def default_http_method
       @default_http_method ||= :get
     end
 
-    def default_http_method= method
-      @default_http_method = method
-    end
+    attr_writer :default_http_method
   end
 
   attr_reader :uri, :proxy, :update_format, :options, :update_path
@@ -48,14 +44,14 @@ class RSolr::Client
       @uri = extract_url_from_options(options)
       if options[:proxy]
         proxy_url = options[:proxy].dup
-        proxy_url << "/" unless proxy_url.nil? or proxy_url[-1] == ?/
+        proxy_url << "/" unless proxy_url.nil? || proxy_url[-1] == "/"
         @proxy = ::URI.parse proxy_url if proxy_url
       elsif options[:proxy] == false
         @proxy = false  # used to avoid setting the proxy from the environment.
       end
     end
     @update_format = options.delete(:update_format) || RSolr::JSON::Generator
-    @update_path = options.fetch(:update_path, 'update')
+    @update_path = options.fetch(:update_path, "update")
     @options = options
 
     if options[:read_timeout]
@@ -65,16 +61,16 @@ class RSolr::Client
 
   def extract_url_from_options(options)
     url = options[:url] ? options[:url].dup : DEFAULT_URL
-    url << "/" unless url[-1] == ?/
+    url << "/" unless url[-1] == "/"
     uri = ::URI.parse(url)
     # URI::HTTPS is a subclass of URI::HTTP, so this check accepts HTTP(S)
-    raise ArgumentError, "You must provide an HTTP(S) url." unless uri.kind_of?(URI::HTTP)
+    raise ArgumentError, "You must provide an HTTP(S) url." unless uri.is_a?(URI::HTTP)
     uri
   end
 
   # returns the request uri object.
   def base_request_uri
-    base_uri.request_uri if base_uri
+    base_uri&.request_uri
   end
 
   # returns the URI uri object.
@@ -83,8 +79,8 @@ class RSolr::Client
   end
 
   # Create the get, post, and head methods
-  %W(get post head).each do |meth|
-    class_eval <<-RUBY
+  %W[get post head].each do |meth|
+    class_eval <<-RUBY, __FILE__, __LINE__ + 1
     def #{meth} path, opts = {}, &block
       send_and_receive path, opts.merge(:method => :#{meth}), &block
     end
@@ -116,7 +112,7 @@ class RSolr::Client
   #
   def update opts = {}
     opts[:headers] ||= {}
-    opts[:headers]['Content-Type'] ||= builder.content_type
+    opts[:headers]["Content-Type"] ||= builder.content_type
     post opts.fetch(:path, update_path), opts
   end
 
@@ -136,7 +132,7 @@ class RSolr::Client
   #
   def add doc, opts = {}
     add_attributes = opts.delete :add_attributes
-    update opts.merge(:data => builder.add(doc, add_attributes))
+    update opts.merge(data: builder.add(doc, add_attributes))
   end
 
   # send "commit" xml with opts
@@ -145,7 +141,7 @@ class RSolr::Client
   #
   def commit opts = {}
     commit_attrs = opts.delete :commit_attributes
-    update opts.merge(:data => builder.commit( commit_attrs ))
+    update opts.merge(data: builder.commit(commit_attrs))
   end
 
   # soft commit
@@ -153,7 +149,7 @@ class RSolr::Client
   # https://lucene.apache.org/solr/guide/updatehandlers-in-solrconfig.html#commit-and-softcommit
   #
   def soft_commit opts = {}
-    commit(opts.merge params: { softCommit: true })
+    commit(opts.merge(params: {softCommit: true}))
   end
 
   # send "optimize" xml with opts.
@@ -162,7 +158,7 @@ class RSolr::Client
   #
   def optimize opts = {}
     optimize_attributes = opts.delete :optimize_attributes
-    update opts.merge(:data => builder.optimize(optimize_attributes))
+    update opts.merge(data: builder.optimize(optimize_attributes))
   end
 
   # send </rollback>
@@ -171,14 +167,14 @@ class RSolr::Client
   #
   # NOTE: solr 1.4 only
   def rollback opts = {}
-    update opts.merge(:data => builder.rollback)
+    update opts.merge(data: builder.rollback)
   end
 
   # Delete one or many documents by id
   #   solr.delete_by_id 10
   #   solr.delete_by_id([12, 41, 199])
   def delete_by_id id, opts = {}
-    update opts.merge(:data => builder.delete_by_id(id))
+    update opts.merge(data: builder.delete_by_id(id))
   end
 
   # delete one or many documents by query.
@@ -188,19 +184,19 @@ class RSolr::Client
   #   solr.delete_by_query 'available:0'
   #   solr.delete_by_query ['quantity:0', 'manu:"FQ"']
   def delete_by_query query, opts = {}
-    update opts.merge(:data => builder.delete_by_query(query))
+    update opts.merge(data: builder.delete_by_query(query))
   end
 
   def builder
     @builder ||= if update_format.is_a? Class
-                   update_format.new
-                 elsif update_format == :json
-                   RSolr::JSON::Generator.new
-                 elsif update_format == :xml
-                   RSolr::Xml::Generator.new
-                 else
-                   update_format
-                 end
+      update_format.new
+    elsif update_format == :json
+      RSolr::JSON::Generator.new
+    elsif update_format == :xml
+      RSolr::Xml::Generator.new
+    else
+      update_format
+    end
   end
 
   # +send_and_receive+ is the main request method responsible for sending requests to the +connection+ object.
@@ -225,15 +221,14 @@ class RSolr::Client
     execute request_context
   end
 
-  #
   def execute request_context
     raw_response = begin
       response = connection.send(request_context[:method], request_context[:uri].to_s) do |req|
-        req.body = request_context[:data] if request_context[:method] == :post and request_context[:data]
+        req.body = request_context[:data] if request_context[:method] == :post && request_context[:data]
         req.headers.merge!(request_context[:headers]) if request_context[:headers]
       end
 
-      { status: response.status.to_i, headers: response.headers, body: response.body.force_encoding('utf-8') }
+      {status: response.status.to_i, headers: response.headers, body: response.body.force_encoding("utf-8")}
     rescue Faraday::TimeoutError => e
       raise RSolr::Error::Timeout.new(request_context, e.response), cause: redact_basic_auth(e)
     rescue Errno::ECONNREFUSED, defined?(Faraday::ConnectionFailed) ? Faraday::ConnectionFailed : Faraday::Error::ConnectionFailed
@@ -259,11 +254,11 @@ class RSolr::Client
   #   :path
   #   :query
   def build_request path, opts
-    raise "path must be a string or symbol, not #{path.inspect}" unless [String,Symbol].include?(path.class)
+    raise "path must be a string or symbol, not #{path.inspect}" unless [String, Symbol].include?(path.class)
     path = path.to_s
     opts[:proxy] = proxy unless proxy.nil?
     opts[:method] ||= default_http_method
-    raise "The :data option can only be used if :method => :post" if opts[:method] != :post and opts[:data]
+    raise "The :data option can only be used if :method => :post" if opts[:method] != :post && opts[:data]
     opts[:params] = params_with_wt(opts[:params])
     if opts[:method] == :post && (opts[:data].nil? || opts[:data].empty?)
       # If no data hash is provided move query into data hash
@@ -276,7 +271,7 @@ class RSolr::Client
     if opts[:data].is_a? Hash
       opts[:data] = RSolr::Uri.params_to_solr opts[:data]
       opts[:headers] ||= {}
-      opts[:headers]['Content-Type'] ||= 'application/x-www-form-urlencoded; charset=UTF-8'
+      opts[:headers]["Content-Type"] ||= "application/x-www-form-urlencoded; charset=UTF-8"
     end
     opts[:path] = path
     opts[:uri] = base_uri.merge(path.to_s + (query ? "?#{query}" : "")) if base_uri
@@ -285,15 +280,15 @@ class RSolr::Client
   end
 
   def params_with_wt(params)
-    return { wt: default_wt } if params.nil?
-    return params if params.key?(:wt) || params.key?('wt')
-    { wt: default_wt }.merge(params)
+    return {wt: default_wt} if params.nil?
+    return params if params.key?(:wt) || params.key?("wt")
+    {wt: default_wt}.merge(params)
   end
 
   def build_paginated_request page, per_page, path, opts
     per_page = per_page.to_s.to_i
-    page = page.to_s.to_i-1
-    page = page < 1 ? 0 : page
+    page = page.to_s.to_i - 1
+    page = (page < 1) ? 0 : page
     opts[:params]["start"] = page * per_page
     opts[:params]["rows"] = per_page
     build_request path, opts
@@ -311,7 +306,7 @@ class RSolr::Client
   # couldn't be evaluated.
   def adapt_response request, response
     raise "The response does not have the correct keys => :body, :headers, :status" unless
-      %W(body headers status) == response.keys.map{|k|k.to_s}.sort
+      response.keys.map { |k| k.to_s }.sort == %W[body headers status]
 
     result = if respond_to? "evaluate_#{request[:params][:wt]}_response", true
       send "evaluate_#{request[:params][:wt]}_response", request, response
@@ -328,7 +323,7 @@ class RSolr::Client
 
   def connection
     @connection ||= begin
-      conn_opts = { request: {} }
+      conn_opts = {request: {}}
       conn_opts[:url] = uri.to_s
       conn_opts[:proxy] = proxy if proxy
       conn_opts[:request][:open_timeout] = options[:open_timeout] if options[:open_timeout]
@@ -342,12 +337,14 @@ class RSolr::Client
       conn_opts[:request][:params_encoder] = Faraday::FlatParamsEncoder
 
       Faraday.new(conn_opts) do |conn|
-        conn.headers['Authorization'] = basic_auth.header_value if basic_auth.present?
+        conn.headers["Authorization"] = basic_auth.header_value if basic_auth.present?
 
         conn.response :raise_error
-        conn.request :retry, max: options[:retry_after_limit], interval: 0.05,
-                             interval_randomness: 0.5, backoff_factor: 2,
-                             exceptions: ['Faraday::Error', 'Timeout::Error'] if options[:retry_503]
+        if options[:retry_503]
+          conn.request :retry, max: options[:retry_after_limit], interval: 0.05,
+            interval_randomness: 0.5, backoff_factor: 2,
+            exceptions: ["Faraday::Error", "Timeout::Error"]
+        end
         conn.adapter(*Array(options[:adapter] || Faraday.default_adapter || :net_http))
       end
     end
@@ -358,7 +355,7 @@ class RSolr::Client
   def basic_auth
     if options[:basic_auth]
       auth = options[:basic_auth]
-      BasicAuth.new(auth[:user] || auth['user'], auth[:password] || auth['password'])
+      BasicAuth.new(auth[:user] || auth["user"], auth[:password] || auth["password"])
     else
       BasicAuth.new(uri.user, uri.password)
     end
@@ -377,17 +374,17 @@ class RSolr::Client
   end
 
   def redact_authorization_header(headers)
-    return headers unless headers['Authorization']
+    return headers unless headers["Authorization"]
 
     headers = headers.dup
-    headers['Authorization'] = 'REDACTED'
+    headers["Authorization"] = "REDACTED"
     headers
   end
 
   # converts the method name for the solr request handler path.
-  def method_missing name, *args
+  def method_missing name, *args # standard:disable Style/MissingRespondToMissing
     if name.to_s =~ /^paginated?_(.+)$/
-      paginate args[0], args[1], $1, *args[2..-1]
+      paginate args[0], args[1], $1, *args[2..]
     else
       send_and_receive name, *args
     end
@@ -401,7 +398,7 @@ class RSolr::Client
   # instead, giving full access to the
   # request/response objects.
   def evaluate_ruby_response request, response
-    Kernel.eval response[:body].to_s
+    Kernel.eval response[:body].to_s # standard:disable Security/Eval
   rescue SyntaxError
     raise RSolr::Error::InvalidRubyResponse.new request, response
   end
@@ -415,10 +412,10 @@ class RSolr::Client
   end
 
   def default_wt
-    self.options[:default_wt] || self.class.default_wt
+    options[:default_wt] || self.class.default_wt
   end
 
   def default_http_method
-    self.options[:default_http_method] || self.class.default_http_method
+    options[:default_http_method] || self.class.default_http_method
   end
 end
