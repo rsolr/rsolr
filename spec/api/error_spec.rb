@@ -168,8 +168,7 @@ RSpec.describe RSolr::Error do
 
     it 'redacts the header value' do
       expect(subject).not_to include 's3cret-token'
-      expect(subject).to include '"Authorization" => "REDACTED"'
-      expect(subject).to include 'application/json'
+      expect(subject).to include({ 'Authorization' => 'REDACTED', 'Content-Type' => 'application/json' }.inspect)
     end
 
     it 'does not modify the request headers' do
