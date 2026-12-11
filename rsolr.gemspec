@@ -34,6 +34,7 @@ Gem::Specification.new do |s|
 
   s.add_dependency 'builder', '>= 2.1.2'
   s.add_dependency 'faraday', '>= 2', '< 3'
+  s.add_dependency 'faraday-retry', '~> 2.0'
 
   s.add_development_dependency 'activesupport'
   s.add_development_dependency 'nokogiri', '>= 1.4.0'
