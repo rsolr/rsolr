@@ -236,7 +236,7 @@ class RSolr::Client
       { status: response.status.to_i, headers: response.headers, body: response.body.force_encoding('utf-8') }
     rescue Faraday::TimeoutError => e
       raise RSolr::Error::Timeout.new(request_context, e.response), cause: redact_basic_auth(e)
-    rescue Errno::ECONNREFUSED, defined?(Faraday::ConnectionFailed) ? Faraday::ConnectionFailed : Faraday::Error::ConnectionFailed
+    rescue Errno::ECONNREFUSED, Faraday::ConnectionFailed
       raise RSolr::Error::ConnectionRefused.new(request_context)
     rescue Faraday::Error => e
       raise RSolr::Error::Http.new(request_context, e.response), cause: redact_basic_auth(e)
