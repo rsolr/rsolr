@@ -61,6 +61,10 @@ class RSolr::Client
     if options[:read_timeout]
       warn "DEPRECATION: Rsolr.new/connect option `read_timeout` is deprecated and will be removed in Rsolr 3. `timeout` is currently a synonym, use that instead."
     end
+
+    if options[:evaluate_ruby_responses]
+      warn "DEPRECATION: Rsolr.new/connect option `evaluate_ruby_responses` is deprecated and will be removed in a future release. It runs Solr's wt=ruby response through Kernel.eval, so whoever controls the response can execute code in your application. Use wt=json instead."
+    end
   end
 
   def extract_url_from_options(options)
@@ -213,8 +217,10 @@ class RSolr::Client
   #   :headers : optional - hash of request headers
   # All other options are passed right along to the connection's +send_and_receive+ method (:get, :post, or :head)
   #
-  # +send_and_receive+ returns either a string or hash on a successful ruby request.
-  # When the :params[:wt] => :ruby, the response will be a hash, else a string.
+  # +send_and_receive+ returns either a string or hash on a successful request.
+  # When the :params[:wt] is json, the response will be a hash, else a string.
+  # (A :params[:wt] => :ruby response is also a hash when the deprecated
+  # :evaluate_ruby_responses client option is set.)
   #
   # creates a request context hash,
   # sends it to the connection's +execute+ method
@@ -299,8 +305,9 @@ class RSolr::Client
     build_request path, opts
   end
 
-  # This method will evaluate the :body value
-  # if the params[:uri].params[:wt] == :ruby
+  # This method will parse the :body value if the params[:wt] is json,
+  # or evaluate it if params[:wt] == :ruby and the deprecated
+  # :evaluate_ruby_responses client option is set
   # ... otherwise, the body is returned as is.
   # The return object has methods attached, :request and :response.
   # These methods give you access to the original
@@ -313,8 +320,10 @@ class RSolr::Client
     raise "The response does not have the correct keys => :body, :headers, :status" unless
       %W(body headers status) == response.keys.map{|k|k.to_s}.sort
 
-    result = if respond_to? "evaluate_#{request[:params][:wt]}_response", true
-      send "evaluate_#{request[:params][:wt]}_response", request, response
+    result = if request[:params][:wt].to_s == 'json'
+      evaluate_json_response request, response
+    elsif request[:params][:wt] == :ruby && options[:evaluate_ruby_responses]
+      evaluate_ruby_response request, response
     else
       response[:body]
     end
