@@ -1,17 +1,17 @@
 module RSolr
-  require 'rsolr/version'
+  require "rsolr/version"
 
-  autoload :Char, 'rsolr/char'
-  autoload :Client, 'rsolr/client'
-  autoload :Document, 'rsolr/document'
-  autoload :Error, 'rsolr/error'
-  autoload :Field, 'rsolr/field'
-  autoload :Generator, 'rsolr/generator'
-  autoload :HashWithResponse, 'rsolr/response'
-  autoload :JSON, 'rsolr/json'
-  autoload :Response, 'rsolr/response'
-  autoload :Uri, 'rsolr/uri'
-  autoload :Xml, 'rsolr/xml'
+  autoload :Char, "rsolr/char"
+  autoload :Client, "rsolr/client"
+  autoload :Document, "rsolr/document"
+  autoload :Error, "rsolr/error"
+  autoload :Field, "rsolr/field"
+  autoload :Generator, "rsolr/generator"
+  autoload :HashWithResponse, "rsolr/response"
+  autoload :JSON, "rsolr/json"
+  autoload :Response, "rsolr/response"
+  autoload :Uri, "rsolr/uri"
+  autoload :Xml, "rsolr/xml"
 
   def self.connect *args
     opts = args.pop if args.last.is_a?(::Hash)
@@ -29,9 +29,9 @@ module RSolr
   #   escapeQueryChars method
   # @return [String] str with special chars preceded by a backslash
   def self.solr_escape(str)
-    # note that the gsub will parse the escaped backslashes, as will the ruby code sending the query to Solr 
-    # so the result sent to Solr is ultimately a single backslash in front of the particular character 
-    str.gsub(/([+\-&|!\(\)\{\}\[\]\^"~\*\?:\\\/])/, '\\\\\1')
+    # note that the gsub will parse the escaped backslashes, as will the ruby code sending the query to Solr
+    # so the result sent to Solr is ultimately a single backslash in front of the particular character
+    str.gsub(/([+\-&|!(){}\[\]\^"~*?:\\\/])/, '\\\\\1')
   end
 
   module Array

@@ -7,50 +7,49 @@ module RSolr::Xml
       attr_accessor :use_nokogiri
 
       def builder_proc
-        if use_nokogiri 
-          require 'nokogiri' unless defined?(::Nokogiri::XML::Builder)
+        if use_nokogiri
+          require "nokogiri" unless defined?(::Nokogiri::XML::Builder)
           :nokogiri_build
         else
-          require 'builder' unless defined?(::Builder::XmlMarkup)
+          require "builder" unless defined?(::Builder::XmlMarkup)
           :builder_build
         end
       end
     end
     self.use_nokogiri = defined?(::Nokogiri::XML::Builder) ? true : false
 
-    CONTENT_TYPE = 'text/xml'.freeze
+    CONTENT_TYPE = "text/xml".freeze
 
     def content_type
       CONTENT_TYPE
     end
 
-
     def nokogiri_build &block
       b = ::Nokogiri::XML::Builder.new do |xml|
         block_given? ? yield(xml) : xml
       end
-      '<?xml version="1.0" encoding="UTF-8"?>'+b.to_xml(:indent => 0, :encoding => 'UTF-8', :save_with => ::Nokogiri::XML::Node::SaveOptions::AS_XML | ::Nokogiri::XML::Node::SaveOptions::NO_DECLARATION).strip
+      '<?xml version="1.0" encoding="UTF-8"?>' + b.to_xml(indent: 0, encoding: "UTF-8", save_with: ::Nokogiri::XML::Node::SaveOptions::AS_XML | ::Nokogiri::XML::Node::SaveOptions::NO_DECLARATION).strip
     end
     protected :nokogiri_build
-    
+
     def builder_build &block
-      b = ::Builder::XmlMarkup.new(:indent => 0, :margin => 0, :encoding => 'UTF-8')
+      b = ::Builder::XmlMarkup.new(indent: 0, margin: 0, encoding: "UTF-8")
       b.instruct!
       block_given? ? yield(b) : b
     end
     protected :builder_build
-    
+
     def build &block
-      self.send(self.class.builder_proc,&block)
+      send(self.class.builder_proc, &block)
     end
-    
+
     # generates "add" xml for updating solr
     # "data" can be a hash or an array of hashes.
     # - each hash should be a simple key=>value pair representing a solr doc.
     # If a value is an array, multiple fields will be created.
     #
     # "add_attrs" can be a hash for setting the add xml element attributes.
-    # 
+    #
     # This method can also accept a block.
     # The value yielded to the block is a Message::Document; for each solr doc in "data".
     # You can set xml element attributes for each "doc" element or individual "field" elements.
@@ -78,27 +77,27 @@ module RSolr::Xml
             doc = RSolr::Document.new(doc) if doc.respond_to?(:each_pair)
             yield doc if block_given?
             doc_node_builder = to_xml(doc)
-            self.class.use_nokogiri ? add_node.doc_(doc.attrs,&doc_node_builder) : add_node.doc(doc.attrs,&doc_node_builder)
+            self.class.use_nokogiri ? add_node.doc_(doc.attrs, &doc_node_builder) : add_node.doc(doc.attrs, &doc_node_builder)
           end
         end
       end
     end
-    
+
     # generates a <commit/> message
     def commit opts = nil
       opts ||= {}
-      build {|xml| xml.commit(opts) }
+      build { |xml| xml.commit(opts) }
     end
-    
+
     # generates a <optimize/> message
     def optimize opts = nil
       opts ||= {}
-      build {|xml| xml.optimize(opts) }
+      build { |xml| xml.optimize(opts) }
     end
-    
+
     # generates a <rollback/> message
     def rollback
-      build {|xml| xml.rollback({}) }
+      build { |xml| xml.rollback({}) }
     end
 
     # generates a <delete><id>ID</id></delete> message
@@ -107,7 +106,7 @@ module RSolr::Xml
       ids = RSolr::Array.wrap(ids)
       build do |xml|
         xml.delete do |delete_node|
-          ids.each do |id| 
+          ids.each do |id|
             self.class.use_nokogiri ? delete_node.id_(id) : delete_node.id(id)
           end
         end

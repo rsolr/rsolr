@@ -1,6 +1,6 @@
 module RSolr
   class Document
-    CHILD_DOCUMENT_KEY = '_childDocuments_'.freeze
+    CHILD_DOCUMENT_KEY = "_childDocuments_".freeze
     ATOMIC_MULTI_VALUE_OPERATIONS = %i[set add add-distinct remove]
 
     # "attrs" is a hash for setting the "doc" xml attributes
@@ -15,17 +15,17 @@ module RSolr
       doc_hash.each_pair do |field, values|
         add_field(field, values)
       end
-      @attrs={}
+      @attrs = {}
     end
 
     # returns an array of fields that match the "name" arg
     def fields_by_name(name)
-      @fields.select{|f|f.name==name}
+      @fields.select { |f| f.name == name }
     end
 
     # returns the *first* field that matches the "name" arg
     def field_by_name(name)
-      @fields.detect{|f|f.name==name}
+      @fields.detect { |f| f.name == name }
     end
 
     #
@@ -39,7 +39,7 @@ module RSolr
     #
     def add_field(name, values, options = {})
       RSolr::Array.wrap(values).each do |v|
-        field_attrs = { name: name }
+        field_attrs = {name: name}
         field_attrs[:type] = DocumentField if name.to_s == CHILD_DOCUMENT_KEY
 
         @fields << RSolr::Field.instance(options.merge(field_attrs), v)
@@ -54,7 +54,7 @@ module RSolr
             v = v.first.merge(value: v.map { |single| single[:value] })
           else
             (v.first.keys & ATOMIC_MULTI_VALUE_OPERATIONS).each do |op|
-              v = [{ op => v.map { |single| single[op] } }]
+              v = [{op => v.map { |single| single[op] }}]
             end
           end
         end
