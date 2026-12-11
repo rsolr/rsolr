@@ -2,6 +2,7 @@
 
 require 'json'
 require 'faraday'
+require 'faraday/retry'
 require 'uri'
 require 'base64'
 
@@ -345,9 +346,15 @@ class RSolr::Client
         conn.headers['Authorization'] = basic_auth.header_value if basic_auth.present?
 
         conn.response :raise_error
-        conn.request :retry, max: options[:retry_after_limit], interval: 0.05,
-                             interval_randomness: 0.5, backoff_factor: 2,
-                             exceptions: ['Faraday::Error', 'Timeout::Error'] if options[:retry_503]
+        # Retry a 503 only when Solr says when to come back (Retry-After) and that is within
+        # retry_after_limit; sleep exactly that long. Any HTTP method may be retried.
+        conn.request :retry, max: options[:retry_503],
+                             retry_statuses: [503],
+                             exceptions: [Faraday::RetriableResponse],
+                             methods: [],
+                             retry_if: ->(env, _exception) { env.response_headers.key?('Retry-After') },
+                             interval: 0,
+                             max_interval: options.fetch(:retry_after_limit, 1) if options[:retry_503]
         conn.adapter(*Array(options[:adapter] || Faraday.default_adapter || :net_http))
       end
     end

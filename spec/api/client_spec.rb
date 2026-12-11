@@ -552,4 +552,70 @@ RSpec.describe RSolr::Client do
       end
     end
   end
+
+  context "retry_503" do
+    let(:stubs) { Faraday::Adapter::Test::Stubs.new }
+    let(:retry_options) { { retry_503: 2 } }
+    let(:client) { RSolr::Client.new(nil, { url: url, adapter: [:test, stubs] }.merge(retry_options)) }
+    let(:unavailable) { [503, { 'Retry-After' => '0.5' }, ''] }
+
+    before { allow_any_instance_of(Faraday::Retry::Middleware).to receive(:sleep) }
+
+    it "retries a 503 after waiting the Retry-After interval" do
+      stubs.get('/solr/admin/ping') { unavailable }
+      stubs.get('/solr/admin/ping') { [200, {}, '{}'] }
+
+      expect_any_instance_of(Faraday::Retry::Middleware).to receive(:sleep).with(0.5)
+      expect(client.get('admin/ping')).to eq({})
+      stubs.verify_stubbed_calls
+    end
+
+    it "retries POST requests" do
+      stubs.post('/solr/update') { unavailable }
+      stubs.post('/solr/update') { [200, {}, '{}'] }
+
+      expect(client.post('update', data: '<commit/>')).to eq({})
+      stubs.verify_stubbed_calls
+    end
+
+    it "gives up after retry_503 retries" do
+      3.times { stubs.get('/solr/admin/ping') { unavailable } }
+      stubs.get('/solr/admin/ping') { [200, {}, '{}'] }
+
+      expect { client.get('admin/ping') }.to raise_error(RSolr::Error::Http, /503/)
+    end
+
+    it "does not retry a 503 without a Retry-After header" do
+      stubs.get('/solr/admin/ping') { [503, {}, ''] }
+      stubs.get('/solr/admin/ping') { [200, {}, '{}'] }
+
+      expect { client.get('admin/ping') }.to raise_error(RSolr::Error::Http, /503/)
+    end
+
+    it "does not retry when Retry-After exceeds retry_after_limit" do
+      stubs.get('/solr/admin/ping') { [503, { 'Retry-After' => '2' }, ''] }
+      stubs.get('/solr/admin/ping') { [200, {}, '{}'] }
+
+      expect { client.get('admin/ping') }.to raise_error(RSolr::Error::Http, /503/)
+    end
+
+    context "with a higher retry_after_limit" do
+      let(:retry_options) { { retry_503: 1, retry_after_limit: 5 } }
+
+      it "retries when Retry-After is within the limit" do
+        stubs.get('/solr/admin/ping') { [503, { 'Retry-After' => '2' }, ''] }
+        stubs.get('/solr/admin/ping') { [200, {}, '{}'] }
+
+        expect(client.get('admin/ping')).to eq({})
+        stubs.verify_stubbed_calls
+      end
+    end
+
+    it "does not retry other server errors" do
+      stubs.get('/solr/admin/ping') { [500, { 'Retry-After' => '0.5' }, ''] }
+      stubs.get('/solr/admin/ping') { [200, {}, '{}'] }
+
+      expect { client.get('admin/ping') }.to raise_error(RSolr::Error::Http, /500/)
+    end
+  end
 end
