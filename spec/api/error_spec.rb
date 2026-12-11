@@ -157,4 +157,47 @@ RSpec.describe RSolr::Error do
       expect(subject).not_to include 'pass'
     end
   end
+
+  context "when the request has an Authorization header" do
+    let(:request) do
+      {
+        uri: URI.parse('http://hostname.local:8983/solr/admin/update?wt=json&q=test'),
+        headers: { 'Authorization' => 'Bearer s3cret-token', 'Content-Type' => 'application/json' }
+      }
+    end
+
+    it 'redacts the header value' do
+      expect(subject).not_to include 's3cret-token'
+      expect(subject).to include({ 'Authorization' => 'REDACTED', 'Content-Type' => 'application/json' }.inspect)
+    end
+
+    it 'does not modify the request headers' do
+      subject
+      expect(request[:headers]['Authorization']).to eq 'Bearer s3cret-token'
+    end
+  end
+
+  context "when the request data is long" do
+    let(:request) do
+      {
+        uri: URI.parse('http://hostname.local:8983/solr/admin/update?wt=json&q=test'),
+        data: 'x' * 1000 + 'y' * 500
+      }
+    end
+
+    it 'truncates it' do
+      expect(subject).to include "#{'x' * 1000}... (500 more characters)"
+      expect(subject).not_to include 'xy'
+    end
+  end
+
+  context "when the request data is short" do
+    let(:request) do
+      { uri: URI.parse('http://hostname.local:8983/solr/admin/update?wt=json&q=test'), data: '{"id":1}' }
+    end
+
+    it 'includes all of it' do
+      expect(subject).to include 'Request Data: "{\\"id\\":1}"'
+    end
+  end
 end
