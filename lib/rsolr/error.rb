@@ -70,6 +70,7 @@ module RSolr::Error
 
     def initialize(request)
       request[:uri] = clean_uri(request[:uri])
+      request[:proxy] = clean_uri(request[:proxy]) if request[:proxy]
 
       super(request.inspect)
     end
