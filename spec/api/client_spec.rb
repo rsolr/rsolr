@@ -87,6 +87,15 @@ RSpec.describe RSolr::Client do
           expect(error.cause.inspect).not_to include('somepass')
           expect(error.cause.inspect).to include('REDACTED')
         end
+
+        it 'does not leak basic auth info in RSolr::Error::Http#response' do
+          error = error_raised_for(url: "http://someuser:somepass@localhost:9999/solr")
+          encoded_credentials = Base64.strict_encode64('someuser:somepass')
+
+          expect(error.response.inspect).not_to include('somepass')
+          expect(error.response.inspect).not_to include(encoded_credentials)
+          expect(error.response[:request][:headers]['Authorization']).to eq('REDACTED')
+        end
       end
 
       context 'with credentials in header' do
@@ -109,6 +118,17 @@ RSpec.describe RSolr::Client do
 
           expect(error.cause.inspect).not_to include(encoded_credentials)
           expect(error.cause.inspect).to include('REDACTED')
+        end
+
+        it 'does not leak basic auth info in RSolr::Error::Http#response' do
+          error = error_raised_for(
+            url: "http://localhost:9999/solr",
+            basic_auth: { user: 'optuser', password: 'optpass' }
+          )
+          encoded_credentials = Base64.strict_encode64('optuser:optpass')
+
+          expect(error.response.inspect).not_to include(encoded_credentials)
+          expect(error.response[:request][:headers]['Authorization']).to eq('REDACTED')
         end
       end
     end
