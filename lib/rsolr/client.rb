@@ -279,7 +279,11 @@ class RSolr::Client
       opts[:headers]['Content-Type'] ||= 'application/x-www-form-urlencoded; charset=UTF-8'
     end
     opts[:path] = path
-    opts[:uri] = base_uri.merge(path.to_s + (query ? "?#{query}" : "")) if base_uri
+    if base_uri
+      opts[:uri] = base_uri.merge(path + (query ? "?#{query}" : ""))
+      # The Authorization header is set on the connection, so a path that points at another host would send it there.
+      raise ArgumentError, "path #{path.inspect} must be relative to the Solr url" unless same_origin?(opts[:uri], base_uri)
+    end
 
     opts
   end
@@ -354,6 +358,10 @@ class RSolr::Client
   end
 
   protected
+
+  def same_origin?(uri, other)
+    uri.scheme == other.scheme && uri.host == other.host && uri.port == other.port
+  end
 
   def basic_auth
     if options[:basic_auth]
