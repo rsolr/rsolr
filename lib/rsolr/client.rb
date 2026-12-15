@@ -63,6 +63,12 @@ class RSolr::Client
     end
   end
 
+  # Leaves out the options and connection, which hold credentials.
+  def inspect
+    details = { uri: uri, proxy: proxy }.select { |_name, value| value }
+    "#<#{[self.class, *details.map { |name, value| "#{name}=#{clean_uri(value)}" }].join(' ')}>"
+  end
+
   def extract_url_from_options(options)
     url = options[:url] ? options[:url].dup : DEFAULT_URL
     url << "/" unless url[-1] == ?/

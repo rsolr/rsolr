@@ -14,6 +14,39 @@ RSpec.describe RSolr::Client do
     RSolr::Client.new connection, connection_options.merge(proxy: 'http://localhost:8080')
   end
 
+  describe "#inspect" do
+    it "redacts credentials embedded in the url" do
+      client = RSolr::Client.new(nil, url: "http://someuser:somepass@localhost:9999/solr")
+      client.connection
+
+      expect(client.inspect).to eq "#<RSolr::Client uri=http://REDACTED@localhost:9999/solr/>"
+    end
+
+    it "leaves out the basic_auth option and the connection's Authorization header" do
+      client = RSolr::Client.new(nil, url: url, basic_auth: { user: "optuser", password: "optpass" })
+      client.connection
+
+      expect(client.inspect).to eq "#<RSolr::Client uri=http://localhost:9999/solr/>"
+    end
+
+    it "redacts credentials embedded in the proxy url" do
+      client = RSolr::Client.new(nil, url: url, proxy: "http://proxyuser:proxypass@localhost:8080")
+
+      expect(client.inspect).to eq "#<RSolr::Client uri=http://localhost:9999/solr/ proxy=http://REDACTED@localhost:8080/>"
+    end
+
+    it "works without a url" do
+      expect(RSolr::Client.new(:whatevs, url: false).inspect).to eq "#<RSolr::Client>"
+    end
+
+    it "does not change the client's uri" do
+      client = RSolr::Client.new(nil, url: "http://someuser:somepass@localhost:9999/solr")
+      client.inspect
+
+      expect(client.uri.password).to eq "somepass"
+    end
+  end
+
   context "basic auth" do
     let(:stubs) { Faraday::Adapter::Test::Stubs.new }
 
