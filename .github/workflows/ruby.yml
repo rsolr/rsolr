@@ -12,7 +12,6 @@ jobs:
     strategy:
       matrix:
         ruby: [jruby-10.0, "3.2", "3.3", "3.4", "4.0"]
-        faraday: ["~> 1", "~>2"]
     steps:
       - uses: actions/checkout@v7
       - name: Set up Ruby
@@ -21,11 +20,7 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
       - name: Install dependencies
         run: bundle install
-        env:
-          FARADAY_VERSION: ${{ matrix.faraday}}
       - name: Start Solr
         run: docker compose up -d --wait --wait-timeout 60
       - name: Run tests
         run: bundle exec rake
-        env:
-          FARADAY_VERSION: ${{ matrix.faraday}}
