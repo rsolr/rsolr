@@ -219,8 +219,8 @@ RSpec.describe RSolr::JSON do
       expect(JSON.parse(generator.delete_by_query('id:x'), symbolize_names: true)).to eq(delete: { query: 'id:x'})
     end
 
-    it 'generates a delete_by_id command for an array of documents' do
-      expect(JSON.parse(generator.delete_by_id(%w(a b c)), symbolize_names: true)).to eq(delete: %w(a b c))
+    it 'generates a delete command for each query of an array' do
+      expect(generator.delete_by_query(%w(id:x id:y))).to eq('{"delete":{"query":"id:x"},"delete":{"query":"id:y"}}')
     end
   end
 end

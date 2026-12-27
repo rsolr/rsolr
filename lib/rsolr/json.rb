@@ -54,7 +54,9 @@ module RSolr::JSON
     # generates a delete message
     # "queries" can be a single value or an array of values
     def delete_by_query(queries)
-      { delete: { query: queries } }.to_json
+      RSolr::Array.wrap(queries).each_with_index.map do |query, i|
+        ["delete__UNIQUE_RSOLR_SUFFIX_#{i + 1}", { query: query }]
+      end.to_h.to_json.gsub(/__UNIQUE_RSOLR_SUFFIX_\d+/, '')
     end
   end
 end
